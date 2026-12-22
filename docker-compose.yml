@@ -1,0 +1,55 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    image: twinops-backend:local
+    environment:
+      DT_DATABASE_URL: ${DT_DATABASE_URL:-sqlite:////app/data/digital_twin.db}
+      DT_TELEMETRY_PROVIDER: ${DT_TELEMETRY_PROVIDER:-mock}
+      DT_SIM_ENABLED: ${DT_SIM_ENABLED:-true}
+      DT_SIM_INTERVAL_SECONDS: ${DT_SIM_INTERVAL_SECONDS:-5}
+      DT_DEMO_SEED: ${DT_DEMO_SEED:-7}
+      DT_LOG_LEVEL: ${DT_LOG_LEVEL:-INFO}
+      DT_EXTERNAL_TELEMETRY_URL: ${DT_EXTERNAL_TELEMETRY_URL:-}
+      DT_EXTERNAL_API_KEY: ${DT_EXTERNAL_API_KEY:-}
+      DT_EXTERNAL_FIELD_MAP_JSON: ${DT_EXTERNAL_FIELD_MAP_JSON:-}
+      DT_EXTERNAL_DEFAULT_TIMEZONE: ${DT_EXTERNAL_DEFAULT_TIMEZONE:-UTC}
+      DT_INGEST_TOKEN: ${DT_INGEST_TOKEN:-}
+      DT_EXTERNAL_ASSESSMENT_INTERVAL_SECONDS: ${DT_EXTERNAL_ASSESSMENT_INTERVAL_SECONDS:-30}
+      DT_CORS_ORIGINS: ${DT_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080}
+    ports:
+      - "8000:8000"
+    volumes:
+      - twin-data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    image: twinops-frontend:local
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  twin-data:
